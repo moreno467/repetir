@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: transparent;
+    font-family: 'Orbitron', sans-serif;
+    color: #ff1e1e;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #panel_m {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+  }
+
+  .f-c {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: linear-gradient(135deg, rgba(15, 0, 0, 0.35) 0%, rgba(5, 5, 10, 0.45) 100%);
+    border: 1px solid rgba(255, 30, 30, 0.45);
+    box-shadow: 0 0 25px rgba(255, 0, 0, 0.15), inset 0 0 20px rgba(255, 0, 0, 0.05);
+    border-radius: 14px;
+    padding: 18px 24px;
+    position: relative;
+    backdrop-filter: blur(4px);
+  }
+
+  /* Esquinas estilo visor táctico */
+  .f-c::before, .f-c::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-color: #ff1e1e;
+    border-style: solid;
+    pointer-events: none;
+  }
+  .f-c::before {
+    top: -2px; left: -2px;
+    border-width: 3px 0 0 3px;
+    border-top-left-radius: 14px;
+  }
+  .f-c::after {
+    bottom: -2px; right: -2px;
+    border-width: 0 3px 3px 0;
+    border-bottom-right-radius: 14px;
+  }
+
+  /* Contenedor del Globo con sombra/aura roja */
+  .glob-wrap {
+    position: relative;
+    width: 440px;
+    height: 360px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: radial-gradient(circle, rgba(255, 0, 0, 0.28) 0%, rgba(255, 0, 0, 0.08) 48%, transparent 72%);
+    border-radius: 50%;
+  }
+
+  #glob_v {
+    width: 440px;
+    height: 360px;
+    position: relative;
+    cursor: grab;
+  }
+  #glob_v:active { cursor: grabbing; }
+
+  .loc-tag {
+    position: absolute;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    color: #ffffff;
+    padding: 0;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-transform: uppercase;
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  /* Panel Derecho de Datos */
+  .inf_v {
+    display: flex;
+    flex-direction: column;
+    min-width: 250px;
+    max-width: 260px;
+    background: rgba(20, 0, 0, 0.25);
+    border: 1px solid rgba(255, 30, 30, 0.3);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  /* Cabecera de la emisora con ON AIR en verde */
+  .radio-brand {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(90deg, rgba(0, 255, 0, 0.12), rgba(0, 255, 0, 0.02));
+    border: 1px solid rgba(0, 255, 0, 0.35);
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+  }
+
+  .radio-name {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #ffffff;
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+  }
+
+  .on-air {
+    font-size: 9px;
+    font-weight: 700;
+    color: #00ff00;
+    border: 1px solid rgba(0, 255, 0, 0.6);
+    padding: 1px 5px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    box-shadow: 0 0 8px rgba(0, 255, 0, 0.6);
+    background: rgba(0, 255, 0, 0.1);
+  }
+
+  .clock-box {
+    border-bottom: 1px dashed rgba(255, 30, 30, 0.4);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+
+  #_0x_t {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #ff2a2a;
+    text-shadow: 0 0 10px rgba(255, 0, 0, 0.6);
+  }
+
+  #_0x_d {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #ff8888;
+    margin-top: 2px;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    letter-spacing: 1px;
+    background: rgba(0, 255, 0, 0.06);
+    border: 1px solid rgba(0, 255, 0, 0.25);
+    padding: 4px 8px;
+    border-radius: 5px;
+    margin-bottom: 8px;
+  }
+
+  .pulse-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: #00ff00;
+    border-radius: 50%;
+    box-shadow: 0 0 8px #00ff00;
+    margin-right: 5px;
+    animation: pulse 1.2s infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { opacity: 0.4; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1.15); }
+  }
+
+  .vis-header {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px 0;
+    padding: 5px 8px;
+    background: linear-gradient(90deg, rgba(255, 0, 0, 0.25), transparent);
+    border-left: 3px solid #ff1e1e;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  #cnt_v {
+    color: #00ff00;
+    font-size: 14px;
+    font-weight: 900;
+    text-shadow: 0 0 10px rgba(0, 255, 0, 0.8);
+  }
+
+  #lst_v {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 140px;
+    overflow-y: auto;
+    padding-right: 4px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #f2f2f2;
+  }
+
+  #lst_v div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border-left: 2px solid #00ff00;
+    padding: 3px 6px;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+
+  #lst_v div:hover {
+    background: rgba(255, 30, 30, 0.18);
+  }
+
+  .f-m {
+    width: 18px;
+    height: auto;
+    border-radius: 2px;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  /* Scrollbar personalizado */
+  #lst_v::-webkit-scrollbar { width: 4px; }
+  #lst_v::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+  #lst_v::-webkit-scrollbar-thumb { background: #ff1e1e; border-radius: 4px; }
+</style>
+<title>RADIO MALAJES - RADAR GLOBAL</title>
+</head>
+<body>
+<div id="panel_m">
+  <div class="f-c">
+    <div class="glob-wrap">
+      <div id="glob_v"></div>
+    </div>
+
+    <div class="inf_v">
+      <div class="radio-brand">
+        <span class="radio-name">RADIO MALAJES</span>
+        <span class="on-air">ON AIR</span>
+      </div>
+
+      <div class="clock-box">
+        <div id="_0x_t">--:--:--</div>
+        <div id="_0x_d">---</div>
+      </div>
+
+      <div class="status-row">
+        <span>SISTEMA RADAR</span>
+        <span style="color:#00ff00;font-weight:700"><span class="pulse-dot"></span>ONLINE</span>
+      </div>
+
+      <h4 class="vis-header">
+        <span>VISITANTES :</span>
+        <span id="cnt_v">0</span>
+      </h4>
+
+      <div id="lst_v"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var cfg = {
+    apiKey: "AIzaSyDizkHA4ac6nDyn_W4VPFgPMEUskwnMMVI",
+    authDomain: "morenos-8d654.firebaseapp.com",
+    projectId: "morenos-8d654",
+    storageBucket: "morenos-8d654.firebasestorage.app",
+    messagingSenderId: "255854994253",
+    appId: "1:255854994253:web:87567047a6589579080d04",
+    measurementId: "G-FC3TZ2GCNR"
+  };
+  firebase.initializeApp(cfg);
+  var db = firebase.firestore();
+
+  async function start() {
+    try {
+      const r = await fetch("https://ipapi.co/json/");
+      const d = await r.json();
+      if (d.city) {
+        db.collection("morenos-8d654").add({
+          city: d.city,
+          country: d.country_name,
+          code: d.country_code.toLowerCase(),
+          lat: d.latitude,
+          lng: d.longitude,
+          t: Date.now()
+        });
+      }
+    } catch (e) {}
+
+    const W = 440, H = 360;
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(45, W / H, 0.1, 1000);
+    const ren = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    ren.setSize(W, H);
+    document.getElementById("glob_v").appendChild(ren.domElement);
+
+    const globe = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 64, 64),
+      new THREE.MeshPhongMaterial({
+        map: new THREE.TextureLoader().load("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"),
+        emissive: new THREE.Color("#ff0000"),
+        emissiveIntensity: 0.12,
+        transparent: true
+      })
+    );
+    scene.add(globe);
+
+    const ringGeo = new THREE.RingGeometry(1.22, 1.24, 64);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e, side: THREE.DoubleSide, transparent: true, opacity: 0.45 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2.4;
+    ring.rotation.y = 0.25;
+    scene.add(ring);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.45));
+    cam.position.z = 3.1;
+
+    let marks = [];
+    let drag = false;
+    let px = 0;
+    const cn = document.getElementById("glob_v");
+
+    cn.onmousedown = e => { drag = true; px = e.clientX; };
+    window.onmouseup = () => drag = false;
+    window.onmousemove = e => {
+      if (drag) {
+        globe.rotation.y += (e.clientX - px) * 0.007;
+        px = e.clientX;
+      }
+    };
+
+    cn.addEventListener("wheel", e => {
+      e.preventDefault();
+      cam.position.z = Math.max(1.7, Math.min(5.2, cam.position.z + e.deltaY * 0.002));
+    }, { passive: false });
+
+    db.collection("morenos-8d654")
+      .orderBy("t", "desc")
+      .limit(10)
+      .onSnapshot(sn => {
+        document.getElementById("cnt_v").textContent = sn.size;
+        let html = "";
+        marks.forEach(m => {
+          globe.remove(m.d);
+          if (m.t) m.t.remove();
+        });
+        marks = [];
+        sn.forEach(doc => {
+          const u = doc.data();
+          html += `<div><img src="https://flagcdn.com/w20/${u.code}.png" class="f-m"> <span>${u.city}, ${u.country}</span></div>`;
+          if (u.lat) {
+            const p = (90 - u.lat) * (Math.PI / 180);
+            const t = (u.lng + 180) * (Math.PI / 180);
+            const pos = new THREE.Vector3(
+              -1.03 * Math.sin(p) * Math.cos(t),
+              1.03 * Math.cos(p),
+              1.03 * Math.sin(p) * Math.sin(t)
+            );
+            const dot = new THREE.Mesh(
+              new THREE.SphereGeometry(0.022, 16, 16),
+              new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 1 })
+            );
+            setInterval(() => {
+              dot.material.opacity = dot.material.opacity === 1 ? 0.15 : 1;
+            }, 500);
+            dot.renderOrder = 9999;
+            dot.material.depthTest = false;
+            dot.position.copy(pos);
+            globe.add(dot);
+
+            const tag = document.createElement("div");
+            tag.className = "loc-tag";
+            tag.innerHTML = `${u.city}, ${u.country} <img src="https://flagcdn.com/w20/${u.code}.png" class="f-m">`;
+            cn.appendChild(tag);
+            marks.push({ d: dot, t: tag, ps: pos });
+          }
+        });
+        document.getElementById("lst_v").innerHTML = html;
+      });
+
+    function anim() {
+      requestAnimationFrame(anim);
+      if (!drag) globe.rotation.y += 0.003;
+      ring.rotation.z -= 0.002;
+      marks.forEach(m => {
+        const v = m.ps.clone().applyQuaternion(globe.quaternion).project(cam);
+        m.t.style.left = ((v.x * 0.5 + 0.5) * W + 6) + "px";
+        m.t.style.top = ((v.y * -0.5 + 0.5) * H - 6) + "px";
+        if (v.z < 1) {
+          m.t.style.display = "flex";
+        } else {
+          m.t.style.display = "none";
+        }
+      });
+      ren.render(scene, cam);
+    }
+    anim();
+
+    setInterval(() => {
+      const n = new Date();
+      document.getElementById("_0x_t").textContent = n.toLocaleTimeString();
+      document.getElementById("_0x_d").textContent = n.toLocaleDateString();
+    }, 1000);
+  }
+
+  start();
+</script>
+</body>
+</html>
